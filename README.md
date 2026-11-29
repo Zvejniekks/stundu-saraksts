@@ -1,4 +1,4 @@
-# Stundu Saraksts · 1.3
+# Stundu Saraksts · 1.4
 
 iPhone aplikācija un logrīki Valmieras tehnikuma stundu sarakstam no EduPage.
 
@@ -11,6 +11,16 @@ Kad zarā `main` nonāk izmaiņas, GitHub Actions palaiž testus, uzbūvē IPA u
 `swift test` (mape `Tests`) pārbauda saraksta nolasīšanu, stundu laikus un logrīku loģiku. UI testi (mape `UITests`) palaiž aplikāciju simulatorā ar parauga datiem un veic Apple pieejamības auditu. GitHub Actions abus palaiž pirms IPA būvēšanas. Logrīku izskatu iPhone testi nepārbauda.
 
 ## Izmaiņas
+
+### 1.4
+
+Dienas starp lapām pārslēdz ar parastu pavilkienu: diena seko pirkstam, un ritināšana uz augšu vai leju dienu nemaina.
+
+Mainītajā stundā zem priekšmeta ir bloks, kurā katrā rindā redzams, kas uz ko nomainījās: priekšmets, skolotājs un kabinets, vecā vērtība pārsvītrota. Ja stunda pārvērsta par pusdienām, skolotājs un kabinets ir pārsvītroti, nevis paliek kā aktuāli. Citas izmaiņas un paziņojumi rāda to pašu vienkāršos vārdos, piemēram, “Angļu valoda → Programmēšana, kab. 213. → V115.”, nevis EduPage tekstu ar iekavām.
+
+Nedēļas skats ir kompaktāks: katra stunda ir viena rinda ar saīsinātu nosaukumu, mainītajām stundām zem tās ir rinda “vecais → jaunais”, un pusdienas ir redzamas kā atdalītājs ar laiku.
+
+Vidējā logrīkā katrai stundai redzams sākums un beigas, bet augšā laiks, līdz kuram ir stundas. Logrīks, ielādējot izmaiņas, arī sūta paziņojumu par jaunām izmaiņām, ja aplikācijai ir atļauti paziņojumi. Logrīks atjaunojas apmēram ik pēc 30 minūtēm, cik bieži ļauj iOS, tāpēc paziņojumi atnāk ātrāk nekā tikai no aplikācijas, bet ne uzreiz. Logrīka iestatījumos tos var izslēgt.
 
 ### 1.3
 
