@@ -1,0 +1,37 @@
+name: Change alerts
+on:
+  schedule:
+    # Every 5 minutes (GitHub's shortest) from 06:00 to 20:59 Latvian winter time (04–18 UTC),
+    # Sunday to Friday. Starting at :02 avoids the busy top of the hour, when GitHub delays most.
+    - cron: "2-59/5 4-18 * * 0-5"
+  workflow_dispatch:
+
+concurrency:
+  group: change-alerts
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The list of changes already sent, kept between runs.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ntfy-state
+          key: ntfy-seen-${{ github.run_id }}
+          restore-keys: ntfy-seen-
+
+      - name: Check EduPage and notify
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GROUP_NAME: "2.k. 31.grupa"
+          GROUP_SHORT: "31.grupa"
+        run: python3 scripts/notify.py
+
+      - uses: actions/cache/save@v4
+        with:
+          path: ntfy-state
+          key: ntfy-seen-${{ github.run_id }}

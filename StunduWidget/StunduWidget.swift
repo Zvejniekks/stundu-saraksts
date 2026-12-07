@@ -197,63 +197,106 @@ struct ScheduleWidgetView: View {
             publicationView
         }
     }
+    /// The shown day's lessons, repeated periods merged, lunch in its place.
+    private var mediumRows: [SchoolLesson] {
+        guard let schedule = entry.schedule,
+              let date = SchoolDate.calendar.date(byAdding: .day, value: day, to: SchoolDate.monday(schedule.week.from)) else { return [] }
+        return WidgetSelection.withLunch(WidgetSelection.merged(dayRows), lunch: entry.lunch[day], on: date)
+    }
+    private func isNow(_ lesson: SchoolLesson) -> Bool {
+        (lesson.start.map { $0 <= entry.date } ?? false) && (lesson.end.map { $0 > entry.date } ?? false)
+    }
+    private func isPast(_ lesson: SchoolLesson) -> Bool { lesson.end.map { $0 <= entry.date } ?? false }
+    /// Current lesson blue, finished ones grey, changes orange.
+    private func tint(_ lesson: SchoolLesson) -> Color {
+        if isPast(lesson) || lesson.isLunch { return .secondary }
+        if lesson.change != nil { return orange }
+        return isNow(lesson) ? .blue : .primary
+    }
+    private func range(_ lesson: SchoolLesson) -> String {
+        "\(lesson.start.map(SchoolDate.time) ?? "—")–\(lesson.end.map(SchoolDate.time) ?? "—")"
+    }
+    private func rowLabel(_ lesson: SchoolLesson) -> String {
+        "\(lesson.time), \(lesson.subject)" + (isNow(lesson) ? ", notiek tagad" : "")
+            + (lesson.change?.cancelled == true ? ", nenotiek" : (lesson.change != nil ? ", mainīta" : ""))
+            + (lesson.room.isEmpty ? "" : ", kabinets \(lesson.room)")
+    }
+    private func title(_ subject: String) -> String {
+        let name = SubjectDisplay.name(subject)
+        return name.count > 22 ? SubjectDisplay.short(subject) : name
+    }
     private var medium: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let rows = mediumRows
+        let held = dayRows.filter { $0.change?.cancelled != true }
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(SchoolDate.dayNames[day]).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                if let lunch = entry.lunch[day], !dayRows.isEmpty {
-                    HStack(spacing: 2) {
-                        Image(systemName: "fork.knife")
-                        Text(lunch).monospacedDigit()
-                    }.font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Pusdienas \(lunch)")
-                }
                 Spacer(minLength: 2)
-                if let end = dayRows.filter({ $0.change?.cancelled != true }).compactMap(\.end).max() {
-                    Text("līdz \(SchoolDate.time(end))")
-                        .font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(.blue).lineLimit(1)
-                        .accessibilityLabel("Stundas līdz \(SchoolDate.time(end))")
+                if let start = held.compactMap(\.start).min(), let end = held.compactMap(\.end).max() {
+                    Text("\(SchoolDate.time(start))–\(SchoolDate.time(end))")
+                        .font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.blue).lineLimit(1)
+                        .accessibilityLabel("Stundas no \(SchoolDate.time(start)) līdz \(SchoolDate.time(end))")
                 }
             }
-            if dayRows.isEmpty {
+            if rows.isEmpty {
                 Text("Šai dienai nav stundu").font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
+            } else if rows.count <= 5 {
+                // Few rows: one column, full names.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(rows) { lineRow($0) }
+                }.frame(maxHeight: .infinity, alignment: .top)
             } else {
-                let columns = WidgetSelection.columns(dayRows)
+                let half = (rows.count + 1) / 2
                 HStack(alignment: .top, spacing: 10) {
-                    dayColumn(columns.left, slots: columns.left.count)
+                    dayColumn(Array(rows.prefix(half)), slots: half)
                     Rectangle().fill(Color.secondary.opacity(0.15)).frame(width: 1)
-                    dayColumn(columns.right, slots: columns.left.count)
+                    dayColumn(Array(rows.dropFirst(half)), slots: half)
                 }.frame(maxHeight: .infinity)
             }
             publicationView
         }
     }
+    private func lineRow(_ lesson: SchoolLesson) -> some View {
+        let now = isNow(lesson)
+        return HStack(spacing: 6) {
+            if lesson.isLunch {
+                Label("Pusdienas", systemImage: "fork.knife").font(.system(size: 12, weight: .medium))
+            } else {
+                Text(title(lesson.subject)).font(.system(size: 13, weight: now ? .bold : .semibold))
+                    .strikethrough(lesson.change?.cancelled == true)
+            }
+            Spacer(minLength: 4)
+            Text(range(lesson)).font(.system(size: 11, weight: now ? .bold : .medium)).monospacedDigit()
+            Text(lesson.change?.cancelled == true ? "nenotiek" : lesson.room)
+                .font(.system(size: 11, weight: .medium)).frame(minWidth: 34, alignment: .trailing)
+        }
+        .lineLimit(1).foregroundStyle(tint(lesson))
+        .frame(maxHeight: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lesson.isLunch ? "Pusdienas \(range(lesson))" : rowLabel(lesson))
+    }
     private func dayColumn(_ rows: [SchoolLesson], slots: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { lesson in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(SubjectDisplay.name(lesson.subject))
-                        .font(.system(size: slots > 4 ? 10 : 12, weight: .semibold))
-                        .strikethrough(lesson.change?.cancelled == true)
-                        .foregroundStyle(lesson.change == nil ? Color.primary : orange).lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if lesson.isLunch {
+                        Label("Pusdienas", systemImage: "fork.knife").font(.system(size: slots > 4 ? 10 : 12, weight: .medium))
+                    } else {
+                        Text(title(lesson.subject))
+                            .font(.system(size: slots > 4 ? 10 : 12, weight: isNow(lesson) ? .bold : .semibold))
+                            .strikethrough(lesson.change?.cancelled == true)
+                    }
                     HStack(spacing: 4) {
-                        Text("\(lesson.start.map(SchoolDate.time) ?? "—")–\(lesson.end.map(SchoolDate.time) ?? "—")")
-                            .monospacedDigit().foregroundStyle(lesson.change == nil ? Color.blue : orange)
+                        Text(range(lesson)).monospacedDigit()
                         Spacer(minLength: 2)
-                        if lesson.change?.cancelled == true {
-                            Text("nenotiek").foregroundStyle(orange).lineLimit(1)
-                        } else if !lesson.room.isEmpty {
-                            Text(lesson.room).foregroundStyle(lesson.change?.previousRoom != nil ? orange : Color.secondary).lineLimit(1)
-                        }
+                        Text(lesson.change?.cancelled == true ? "nenotiek" : lesson.room)
                     }.font(.system(size: slots > 4 ? 8 : 9, weight: .medium))
-                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(lesson.time), \(lesson.subject)"
-                        + (lesson.change?.cancelled == true ? ", nenotiek" : (lesson.change != nil ? ", mainīta" : ""))
-                        + (lesson.room.isEmpty ? "" : ", kabinets \(lesson.room)"))
+                }
+                .lineLimit(1).foregroundStyle(tint(lesson))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(lesson.isLunch ? "Pusdienas \(range(lesson))" : rowLabel(lesson))
             }
             ForEach(0..<max(0, slots - rows.count), id: \.self) { _ in
                 Color.clear.frame(maxHeight: .infinity)
