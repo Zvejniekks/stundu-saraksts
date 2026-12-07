@@ -78,7 +78,8 @@ enum WidgetSelection {
 }
 
 extension SchoolLesson {
-    var isLunch: Bool {
+    var isLunch: Bool { Self.isLunchName(subject) }
+    static func isLunchName(_ subject: String) -> Bool {
         let name = subject.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "lv_LV"))
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         return ["pusdienas", "pusd", "pusdienu partraukums"].contains(name)

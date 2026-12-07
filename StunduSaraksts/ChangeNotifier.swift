@@ -17,17 +17,6 @@ enum ChangeNotifier {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    /// Today (until school ends) and the next school day.
-    static func datesToCheck(now: Date = Date()) -> [Date] {
-        let c = SchoolDate.calendar
-        var dates: [Date] = []
-        let today = c.startOfDay(for: now)
-        if SchoolDate.day(today) < 5, c.component(.hour, from: now) < 17 { dates.append(today) }
-        let next = WidgetSelection.schoolDay(c.date(byAdding: .day, value: 1, to: today)!)
-        if !dates.contains(next) { dates.append(next) }
-        return dates
-    }
-
     /// Remember the newest published week without notifying (used when the toggle is switched on).
     static func rememberLatestWeek(_ weeks: [PublishedWeek]) {
         guard let latest = weeks.max(by: { $0.from < $1.from }) else { return }
@@ -63,26 +52,10 @@ enum ChangeNotifier {
         let saved = UserDefaults.standard.string(forKey: "selectedGroup") ?? "31"
         guard let group = ScheduleCache.read()?.group(matching: saved) else { return }
         let client = EduPageClient()
-        for date in datesToCheck() {
+        for date in ChangeAlerts.datesToCheck() {
             guard let day = try? await client.substitutions(on: date) else { continue }
-            let fresh = SubstitutionAlerts.unseen(day.entries(for: group), date: day.date)
-            guard !fresh.isEmpty else { continue }
-            await post(fresh, date: date, key: day.date)
-            SubstitutionAlerts.markSeen(fresh, date: day.date)
+            await ChangeAlerts.notify(day, group: group, date: date)
         }
-    }
-
-    private static func post(_ entries: [SubstitutionEntry], date: Date, key: String) async {
-        let c = SchoolDate.calendar
-        let when = c.isDateInToday(date) ? "Šodien" : (c.isDateInTomorrow(date) ? "Rīt" : SchoolDate.dayNames[SchoolDate.day(date)])
-        let content = UNMutableNotificationContent()
-        content.title = "Stundu izmaiņas · \(when)"
-        content.body = entries.prefix(4).map { "\($0.periodText) st.: \($0.text)" }.joined(separator: "\n")
-            + (entries.count > 4 ? "\n+ vēl \(entries.count - 4)" : "")
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: "changes-\(key)-\(entries.count)-\(abs(entries.map(\.id).joined().hashValue))",
-                                            content: content, trigger: nil)
-        try? await UNUserNotificationCenter.current().add(request)
     }
 
     static func scheduleBackgroundRefresh() {

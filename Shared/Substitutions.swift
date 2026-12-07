@@ -162,6 +162,58 @@ extension SubstitutionEntry {
     private func clean(_ s: String) -> String {
         s.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "()")))
     }
+
+    var summary: String { Self.summary(text) }
+    /// The change in plain words instead of EduPage's "(old) ➔ new" line, e.g. "Iniciatīva → Programmas
+    /// izstrādes process, Kobiaka Ilze → Uškāns Kaspars, kab. 104. → V115.".
+    static func summary(_ text: String) -> String {
+        var head = text, items: [String] = []
+        let added = text.range(of: " - Added")
+        if let r = added ?? mainSeparator(in: text) {
+            head = String(text[..<r.lowerBound])
+            items = text[r.upperBound...].components(separatedBy: ", ")
+        }
+        var prefix = ""
+        if let r = head.range(of: #"^\s*\d+\.\s*grupa:\s*"#, options: .regularExpression) {
+            prefix = head[r].trimmingCharacters(in: .whitespaces) + " "
+            head = String(head[r.upperBound...])
+        }
+        func pair(_ s: String) -> (old: String?, new: String) {
+            guard let arrow = s.range(of: "➔") else { return (nil, unwrap(s)) }
+            return (unwrap(String(s[..<arrow.lowerBound])), unwrap(String(s[arrow.upperBound...])))
+        }
+        func value(_ labels: [String]) -> (old: String?, new: String)? {
+            for item in items { for label in labels where item.hasPrefix(label) { return pair(String(item.dropFirst(label.count))) } }
+            return nil
+        }
+        let subject = pair(head)
+        let teacher = value(["Aizvietošana:", "Skolotājs:"])
+        let room = value(["Mainīt kabinetu:", "Kabinets:"])
+        var parts: [String] = []
+        if added != nil || text.contains("Pievienot") {
+            parts.append("pievienota \(subject.new)")
+            if let t = teacher { parts.append(t.new) }
+            if let r = room { parts.append("kab. \(r.new)") }
+        } else if let note = items.first(where: { $0.contains("nenotiek") }) ?? (text.contains("nenotiek") ? "stunda nenotiek" : nil) {
+            let note = unwrap(note)
+            parts.append(note == "stunda nenotiek" ? "\(subject.new) nenotiek" : "\(subject.new): \(note)")
+        } else {
+            parts.append(subject.old.map { "\($0) → \(subject.new)" } ?? subject.new)
+            if let t = teacher, let old = t.old { parts.append("\(old) → \(t.new)") }
+            if let r = room, let old = r.old { parts.append("kab. \(old) → \(r.new)") }
+        }
+        return prefix + parts.joined(separator: ", ")
+    }
+    /// Trims spaces and one pair of brackets around the whole value: "(Kobiaka Ilze) " → "Kobiaka Ilze".
+    private static func unwrap(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.hasPrefix("("), t.hasSuffix(")") { t = String(t.dropFirst().dropLast()) }
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+}
+
+extension LessonChange {
+    var summary: String { SubstitutionEntry.summary(text) }
 }
 
 extension SchoolLesson {
@@ -169,13 +221,17 @@ extension SchoolLesson {
     func applying(_ entries: [SubstitutionEntry]) -> SchoolLesson {
         guard let entry = entries.first(where: { $0.firstPeriod != nil && $0.covers(self) && applies($0) }) else { return self }
         let fix = entry.correction
+        // A lesson turned into lunch has no teacher or room any more; show the old ones struck through.
+        let toLunch = fix.subject.map(SchoolLesson.isLunchName) ?? false
+        let newTeacher = toLunch ? "" : (fix.teacher ?? teacher)
+        let newRoom = toLunch ? "" : (fix.room ?? room)
         var copy = SchoolLesson(id: id, groupID: groupID, day: day, period: period, durationPeriods: durationPeriods,
-                                subject: fix.subject ?? subject, teacher: fix.teacher ?? teacher, room: fix.room ?? room,
+                                subject: fix.subject ?? subject, teacher: newTeacher, room: newRoom,
                                 subgroup: subgroup, start: start, end: end)
         copy.change = LessonChange(text: entry.text, cancelled: fix.cancelled,
                                    previousSubject: fix.subject.flatMap { $0 == subject ? nil : subject },
-                                   previousTeacher: fix.teacher.flatMap { $0 == teacher || teacher.isEmpty ? nil : teacher },
-                                   previousRoom: fix.room.flatMap { $0 == room || room.isEmpty ? nil : room })
+                                   previousTeacher: newTeacher == teacher || teacher.isEmpty ? nil : teacher,
+                                   previousRoom: newRoom == room || room.isEmpty ? nil : room)
         return copy
     }
     private func applies(_ entry: SubstitutionEntry) -> Bool {

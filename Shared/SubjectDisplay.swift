@@ -14,4 +14,16 @@ enum SubjectDisplay {
         // Keep unknown names intact rather than inventing ambiguous word fragments.
         return cleaned
     }
+    /// For one-line rows (week view): drops a trailing "(1.l.)" note and shortens long later words,
+    /// "Programmas izstrādes process" → "Programmas izst. proc.". The first word stays whole.
+    static func short(_ subject: String) -> String {
+        let base = name(subject).replacingOccurrences(of: #"\s*\([^()]*\)\s*$"#, with: "", options: .regularExpression)
+        guard base.count > 16 else { return base }
+        let words = base.split(separator: " ").map(String.init)
+        let rest = words.dropFirst().map { word -> String in
+            let bare = word.hasSuffix(".") ? String(word.dropLast()) : word
+            return bare.count > 5 ? String(bare.prefix(4)) + "." : word
+        }
+        return ([words[0]] + rest).joined(separator: " ")
+    }
 }

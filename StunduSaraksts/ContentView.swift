@@ -165,7 +165,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title3) private var timeColumn: CGFloat = 66
-    @ScaledMetric(relativeTo: .caption) private var periodColumn: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var periodColumn: CGFloat = 44
     @ScaledMetric(relativeTo: .caption) private var startColumn: CGFloat = 42
     @State private var day = SchoolDate.day(WidgetSelection.schoolDay(Date()))
     @State private var openedOn = SchoolDate.dateKey(Date())
@@ -182,8 +182,6 @@ struct ContentView: View {
         let monday = SchoolDate.monday(model.schedule?.week.from ?? Date())
         return SchoolDate.calendar.date(byAdding: .day, value: day, to: monday)!
     }
-    private var isShortened: Bool { shortenedSet.contains(BellTimes.dateKey(selectedDate)) }
-    private var lessons: [SchoolLesson] { model.days[day] ?? [] }
     private var fullDate: String { SchoolDate.full(selectedDate) }
     private var dayTitle: String { SchoolDate.dayNames[day] }
     private var appVersion: String {
@@ -198,89 +196,21 @@ struct ContentView: View {
     private func changes(ofDay index: Int) -> [SubstitutionEntry] {
         model.changes[SchoolDate.dateKey(date(ofDay: index))]?.entries(for: selected) ?? []
     }
-    private var dayChanges: [SubstitutionEntry] { changes(ofDay: day) }
+    private func lessons(_ index: Int) -> [SchoolLesson] { model.days[index] ?? [] }
     /// Changes that did not land on a lesson card (added lessons, whole-day notes).
-    private var looseChanges: [SubstitutionEntry] {
-        let texts = Set(lessons.compactMap { $0.change?.text })
-        return dayChanges.filter { !texts.contains($0.text) }
+    private func looseChanges(_ index: Int) -> [SubstitutionEntry] {
+        let texts = Set(lessons(index).compactMap { $0.change?.text })
+        return changes(ofDay: index).filter { !texts.contains($0.text) }
     }
-    private var isToday: Bool { SchoolDate.calendar.isDateInToday(selectedDate) }
-    private func move(by offset: Int) {
-        guard !wholeWeek else { return }
-        let target = day + offset
-        guard (0..<5).contains(target) else { return }
-        withAnimation(.easeInOut(duration: 0.2)) { day = target }
-    }
+    private func isToday(_ index: Int) -> Bool { SchoolDate.calendar.isDateInToday(date(ofDay: index)) }
+    private func isShortened(_ index: Int) -> Bool { shortenedSet.contains(BellTimes.dateKey(date(ofDay: index))) }
     private func periodLabel(_ first: Int, _ last: Int) -> String {
         first == last ? "\(first). stunda" : "\(first).–\(last). stunda"
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let since = model.offlineSince {
-                        offlineBanner(since)
-                    }
-                    if let error = model.error {
-                        Label(error, systemImage: "wifi.exclamationmark")
-                            .font(.footnote).foregroundStyle(orange).padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(surface, in: RoundedRectangle(cornerRadius: 20))
-                    }
-                    if let schedule = schedule {
-                        weekPicker(schedule)
-                        Picker("Skats", selection: $wholeWeek) {
-                            Text("Diena").tag(false)
-                            Text("Visa nedēļa").tag(true)
-                        }.pickerStyle(.segmented)
-                        if wholeWeek {
-                            if selected == nil {
-                                ContentUnavailableView("Izvēlies grupu", systemImage: "person.2", description: Text("Šajā nedēļā saglabātā grupa nav atrasta."))
-                            } else {
-                                TimelineView(.periodic(from: .now, by: 60)) { context in
-                                    LazyVStack(spacing: 10) {
-                                        ForEach(0..<5, id: \.self) { index in weekDayCard(index, now: context.date) }
-                                    }
-                                }
-                            }
-                        } else {
-                            dayPicker
-                            if !looseChanges.isEmpty { changesCard }
-                            if selected == nil {
-                                ContentUnavailableView("Izvēlies grupu", systemImage: "person.2", description: Text("Šajā nedēļā saglabātā grupa nav atrasta."))
-                            } else if lessons.isEmpty {
-                                ContentUnavailableView("Brīva diena.", systemImage: "sun.max", description: Text("Šajā sarakstā šai dienai nav stundu."))
-                            } else {
-                                daySummary
-                                TimelineView(.periodic(from: .now, by: 30)) { context in
-                                    LazyVStack(spacing: 8) {
-                                        nowBanner(now: context.date)
-                                        ForEach(lessons) { lesson in
-                                            lessonCard(lesson, now: context.date)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        footer(schedule)
-                    } else {
-                        if model.busy {
-                            ProgressView("Ielādē sarakstu…").frame(maxWidth: .infinity).padding(.vertical, 48)
-                        } else {
-                            ContentUnavailableView("Saraksts vēl nav ielādēts", systemImage: "calendar", description: Text("Pārbaudi internetu un atjauno sarakstu."))
-                        }
-                    }
-                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
-                    .contentShape(Rectangle())
-                    // Only a clear, mostly flat sideways swipe changes the day; scrolling never does.
-                    .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
-                        let w = value.translation.width, h = value.translation.height
-                        guard abs(w) > 110, abs(h) < 45, abs(w) > abs(h) * 3,
-                              abs(value.predictedEndTranslation.width) > 160 else { return }
-                        move(by: w < 0 ? 1 : -1)
-                    })
-            }
+            content
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Stundas")
             .navigationBarTitleDisplayMode(.inline)
@@ -325,6 +255,105 @@ struct ContentView: View {
     }
 
     private func prepareDays() { model.prepare(group: group, shortenedDates: shortenedSet) }
+
+    /// Day view: the days are pages, so a sideways swipe moves the day with the finger like
+    /// any iOS pager, and vertical scrolling inside a day never changes it.
+    @ViewBuilder private var content: some View {
+        if let schedule = schedule, !wholeWeek, selected != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                header(schedule).padding(.horizontal, 16).padding(.top, 8)
+                TabView(selection: $day) {
+                    ForEach(0..<5, id: \.self) { index in
+                        ScrollView {
+                            dayPage(index, schedule: schedule).padding(.horizontal, 16).padding(.bottom, 20)
+                        }
+                        .refreshable { await model.refresh() }
+                        .tag(index)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let schedule = schedule {
+                        header(schedule)
+                        if selected == nil {
+                            ContentUnavailableView("Izvēlies grupu", systemImage: "person.2", description: Text("Šajā nedēļā saglabātā grupa nav atrasta."))
+                        } else {
+                            TimelineView(.periodic(from: .now, by: 60)) { context in
+                                LazyVStack(spacing: 10) {
+                                    ForEach(0..<5, id: \.self) { index in weekDayCard(index, now: context.date) }
+                                }
+                            }
+                        }
+                        footer(schedule)
+                    } else if model.busy {
+                        ProgressView("Ielādē sarakstu…").frame(maxWidth: .infinity).padding(.vertical, 48)
+                    } else {
+                        ContentUnavailableView("Saraksts vēl nav ielādēts", systemImage: "calendar", description: Text("Pārbaudi internetu un atjauno sarakstu."))
+                    }
+                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
+            }
+            .refreshable { await model.refresh() }
+        }
+    }
+
+    @ViewBuilder private func header(_ schedule: SchoolSchedule) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let since = model.offlineSince {
+                offlineBanner(since)
+            }
+            if let error = model.error {
+                Label(error, systemImage: "wifi.exclamationmark")
+                    .font(.footnote).foregroundStyle(orange).padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(surface, in: RoundedRectangle(cornerRadius: 20))
+            }
+            weekPicker(schedule)
+            Picker("Skats", selection: $wholeWeek) {
+                Text("Diena").tag(false)
+                Text("Visa nedēļa").tag(true)
+            }.pickerStyle(.segmented)
+            if !wholeWeek { dayPicker }
+        }
+    }
+
+    private func dayPage(_ index: Int, schedule: SchoolSchedule) -> some View {
+        let lessons = self.lessons(index)
+        let loose = looseChanges(index)
+        return VStack(alignment: .leading, spacing: 16) {
+            if !loose.isEmpty { changesCard(loose) }
+            if lessons.isEmpty {
+                ContentUnavailableView("Brīva diena.", systemImage: "sun.max", description: Text("Šajā sarakstā šai dienai nav stundu."))
+            } else {
+                daySummary(index)
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    LazyVStack(spacing: 8) {
+                        nowBanner(index, now: context.date)
+                        ForEach(lessons) { lesson in
+                            lessonCard(lesson, now: context.date, today: isToday(index))
+                        }
+                    }
+                }
+            }
+            footer(schedule)
+        }
+    }
+
+    /// "old → new" for each changed field, old values struck through. Short names for the week view.
+    private func changeParts(_ change: LessonChange, lesson: SchoolLesson, short: Bool) -> [Text] {
+        let name: (String) -> String = short ? SubjectDisplay.short : { $0 }
+        func pair(_ old: String, _ new: String, prefix: String = "") -> Text {
+            let was = Text(prefix) + Text(old).strikethrough().foregroundStyle(.secondary)
+            return new.isEmpty ? was : was + Text(" → \(new)")
+        }
+        var parts: [Text] = []
+        if let old = change.previousSubject { parts.append(pair(name(old), name(lesson.subject))) }
+        if let old = change.previousTeacher { parts.append(pair(old, lesson.teacher)) }
+        if let old = change.previousRoom { parts.append(pair(old, lesson.room, prefix: "kab. ")) }
+        return parts
+    }
 
     private func offlineBanner(_ since: Date) -> some View {
         let when = SchoolDate.calendar.isDateInToday(since)
@@ -371,7 +400,7 @@ struct ContentView: View {
                         .foregroundStyle(total == 0 ? Color.secondary : orange)
                 } else {
                     Text(fullDate).foregroundStyle(.secondary)
-                    if isToday { Text("· Šodien").foregroundStyle(blue) }
+                    if isToday(day) { Text("· Šodien").foregroundStyle(blue) }
                 }
             }.font(.subheadline.weight(.medium))
         }
@@ -440,10 +469,11 @@ struct ContentView: View {
             .accessibilityAddTraits(day == index ? .isSelected : [])
     }
 
-    private var daySummary: some View {
+    private func daySummary(_ index: Int) -> some View {
+        let lessons = self.lessons(index)
         let real = lessons.filter { !$0.isLunch }
-        let changed = real.filter { $0.change != nil }.count
-        let end = lessons.compactMap(\.end).max()
+        let changed = lessons.filter { $0.change != nil }.count
+        let end = real.filter { $0.change?.cancelled != true }.compactMap(\.end).max()
         return HStack(spacing: 8) {
             Text("\(real.count) \(real.count == 1 ? "stunda" : "stundas")").font(.subheadline.weight(.semibold))
             if changed > 0 {
@@ -451,7 +481,7 @@ struct ContentView: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(orange)
                     .padding(.horizontal, 7).padding(.vertical, 2).background(orange.opacity(0.14), in: Capsule())
             }
-            if isShortened { Text("Saīsinātā diena").font(.caption).foregroundStyle(blue) }
+            if isShortened(index) { Text("Saīsinātā diena").font(.caption).foregroundStyle(blue) }
             Spacer(minLength: 0)
             if let end = end {
                 Text("Līdz \(SchoolDate.time(end))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
@@ -473,19 +503,23 @@ struct ContentView: View {
         }
         if !lesson.teacher.isEmpty {
             parts.append("skolotājs \(lesson.teacher)" + (lesson.change?.previousTeacher.map { ", bija \($0)" } ?? ""))
+        } else if let old = lesson.change?.previousTeacher {
+            parts.append("bez skolotāja, bija \(old)")
         }
         if !lesson.room.isEmpty {
             parts.append("kabinets \(lesson.room)" + (lesson.change?.previousRoom.map { ", bija \($0)" } ?? ""))
+        } else if let old = lesson.change?.previousRoom {
+            parts.append("bez kabineta, bija \(old)")
         }
         if !lesson.subgroup.isEmpty { parts.append(lesson.subgroup) }
         if let change = lesson.change, !change.cancelled, change.previousSubject == nil,
            change.previousTeacher == nil, change.previousRoom == nil {
-            parts.append("izmaiņa: \(change.text)")
+            parts.append("izmaiņa: \(change.summary)")
         }
         return parts.joined(separator: ", ")
     }
 
-    private func lessonCard(_ lesson: SchoolLesson, now: Date) -> some View {
+    private func lessonCard(_ lesson: SchoolLesson, now: Date, today: Bool) -> some View {
         let slots = model.periods[lesson.id] ?? []
         let active = slots.isEmpty
             ? (lesson.start.map { $0 <= now } == true && lesson.end.map { $0 > now } == true)
@@ -495,7 +529,7 @@ struct ContentView: View {
         let changed = lesson.change
         let cancelled = changed?.cancelled == true
         let accent = changed != nil ? orange : SubjectColor.color(for: lesson.subject)
-        let dim = cancelled || (lesson.end.map { $0 < now } == true && isToday)
+        let dim = cancelled || (lesson.end.map { $0 < now } == true && today)
         let blue = dim ? Theme.dimmed : self.blue
         let orange = dim ? Theme.dimmed : self.orange
         let stacked = typeSize.isAccessibilitySize
@@ -532,14 +566,25 @@ struct ContentView: View {
                     .strikethrough(cancelled)
                     .foregroundStyle(dim ? Theme.dimmed : Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let old = changed?.previousSubject {
-                    Text("Bija: \(old)").font(.caption).strikethrough().foregroundStyle(.secondary)
+                if let changed = changed, !changed.cancelled {
+                    // What changed into what, one field per line.
+                    let parts = changeParts(changed, lesson: lesson, short: false)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if parts.isEmpty {
+                            Text(changed.summary)
+                        } else {
+                            ForEach(parts.indices, id: \.self) { parts[$0] }
+                        }
+                    }
+                    .font(.caption).foregroundStyle(dim ? Theme.dimmed : Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                 }
                 if !lesson.teacher.isEmpty {
-                    HStack(spacing: 4) {
-                        Text(lesson.teacher).foregroundStyle(changed?.previousTeacher != nil ? orange : Color.secondary)
-                        if let old = changed?.previousTeacher { Text(old).strikethrough().foregroundStyle(.secondary) }
-                    }.font(.caption)
+                    Text(lesson.teacher).font(.caption)
+                        .foregroundStyle(changed?.previousTeacher != nil ? orange : Color.secondary)
                 }
                 HStack(spacing: 8) {
                     if !lesson.room.isEmpty {
@@ -548,18 +593,10 @@ struct ContentView: View {
                             .font(.caption.weight(.semibold)).foregroundStyle(moved ? orange : blue)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background((moved ? orange : blue).opacity(0.1), in: Capsule())
-                        if let old = changed?.previousRoom {
-                            Text(old).font(.caption).strikethrough().foregroundStyle(.secondary)
-                        }
                     }
                     if !lesson.subgroup.isEmpty {
                         Text(lesson.subgroup).font(.caption).foregroundStyle(.secondary)
                     }
-                }
-                if let changed = changed, !changed.cancelled, changed.previousSubject == nil,
-                   changed.previousTeacher == nil, changed.previousRoom == nil {
-                    Text(changed.text).font(.caption).foregroundStyle(orange)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if lesson.start == nil || lesson.end == nil {
                     Text("Precizē laiku skolas sarakstā.").font(.caption).foregroundStyle(orange)
@@ -587,7 +624,7 @@ struct ContentView: View {
     }
     private func weekRows(_ day: Int) -> [WeekRow] {
         var rows: [WeekRow] = []
-        for lesson in (model.days[day] ?? []).filter({ !$0.isLunch }) {
+        for lesson in model.days[day] ?? [] {
             if let prev = rows.last, prev.last + 1 == lesson.period, prev.lesson.subject == lesson.subject,
                prev.lesson.room == lesson.room, prev.lesson.subgroup == lesson.subgroup, prev.lesson.change == lesson.change {
                 rows[rows.count - 1] = WeekRow(id: prev.id, first: prev.first, last: lesson.period,
@@ -633,8 +670,10 @@ struct ContentView: View {
                             .padding(.horizontal, 6).padding(.vertical, 2).background(orange.opacity(0.14), in: Capsule())
                     }
                     Spacer(minLength: 0)
-                    if let end = rows.compactMap(\.end).max() {
-                        Text("līdz \(SchoolDate.time(end))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    let held = rows.filter { !$0.lesson.isLunch && $0.lesson.change?.cancelled != true }
+                    if let start = held.compactMap(\.start).min(), let end = held.compactMap(\.end).max() {
+                        Text("\(SchoolDate.time(start))–\(SchoolDate.time(end))")
+                            .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
@@ -647,36 +686,15 @@ struct ContentView: View {
             if rows.isEmpty {
                 Text("Nav stundu").font(.caption).foregroundStyle(.secondary)
             } else {
-                ForEach(rows) { row in
-                    let lesson = row.lesson
-                    let cancelled = lesson.change?.cancelled == true
-                    let current = today && (row.start.map { $0 <= now } ?? false) && (row.end.map { $0 > now } ?? false)
-                    let past = today && (row.end.map { $0 <= now } ?? false)
-                    let orange = past || cancelled ? Theme.dimmed : self.orange
-                    let rowLayout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                    rowLayout {
-                        Text(row.first == row.last ? "\(row.first)." : "\(row.first).–\(row.last).")
-                            .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
-                            .frame(width: typeSize.isAccessibilitySize ? nil : periodColumn, alignment: .leading)
-                        Text(row.start.map(SchoolDate.time) ?? "—")
-                            .font(.caption.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(current ? blue : Color.secondary)
-                            .frame(width: typeSize.isAccessibilitySize ? nil : startColumn, alignment: .leading)
-                        if lesson.change != nil {
-                            Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(orange)
-                        }
-                        Text(SubjectDisplay.name(lesson.subject)).font(.subheadline.weight(current ? .semibold : .regular))
-                            .strikethrough(cancelled)
-                            .foregroundStyle(lesson.change != nil ? orange : (current ? blue : (past ? Theme.dimmed : Color.primary)))
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                        Text(cancelled ? "nenotiek" : lesson.room).font(.caption)
-                            .foregroundStyle(lesson.change != nil ? orange : Color.secondary).lineLimit(1)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    if i > 0, row.first > rows[i - 1].last + 1 {
+                        freeRow(after: rows[i - 1], before: row)
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(weekRowDescription(row, current: current))
+                    if row.lesson.isLunch {
+                        lunchRow(row)
+                    } else {
+                        weekLessonRow(row, today: today, now: now)
+                    }
                 }
             }
         }
@@ -685,19 +703,100 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(today ? blue.opacity(0.6) : Color.clear, lineWidth: 1.5))
     }
 
-    private var changesCard: some View {
+    /// One short line per lesson; a changed lesson gets a second line with "old → new".
+    private func weekLessonRow(_ row: WeekRow, today: Bool, now: Date) -> some View {
+        let lesson = row.lesson
+        let cancelled = lesson.change?.cancelled == true
+        let current = today && (row.start.map { $0 <= now } ?? false) && (row.end.map { $0 > now } ?? false)
+        let past = today && (row.end.map { $0 <= now } ?? false)
+        let orange = past || cancelled ? Theme.dimmed : self.orange
+        let parts = lesson.change.map { cancelled ? [] : changeParts($0, lesson: lesson, short: true) } ?? []
+        let stacked = typeSize.isAccessibilitySize
+        let rowLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return VStack(alignment: .leading, spacing: 2) {
+            rowLayout {
+                Text(row.first == row.last ? "\(row.first)." : "\(row.first).–\(row.last).")
+                    .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: stacked ? nil : periodColumn, alignment: .leading)
+                Text(row.start.map(SchoolDate.time) ?? "—")
+                    .font(.caption.weight(.medium)).monospacedDigit()
+                    .foregroundStyle(current ? blue : Color.secondary)
+                    .frame(width: stacked ? nil : startColumn, alignment: .leading)
+                if lesson.change != nil {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(orange)
+                }
+                Text(stacked ? SubjectDisplay.name(lesson.subject) : SubjectDisplay.short(lesson.subject))
+                    .font(.subheadline.weight(current ? .semibold : .regular))
+                    .strikethrough(cancelled)
+                    .foregroundStyle(lesson.change != nil ? orange : (current ? blue : (past ? Theme.dimmed : Color.primary)))
+                    .lineLimit(stacked ? nil : 1)
+                if !stacked { Spacer(minLength: 4) }
+                Text(cancelled ? "nenotiek" : lesson.room).font(.caption)
+                    .foregroundStyle(lesson.change != nil ? orange : Color.secondary).lineLimit(1)
+            }
+            if !parts.isEmpty {
+                parts.dropFirst().reduce(parts[0]) { $0 + Text(", ") + $1 }
+                    .font(.caption2).foregroundStyle(past ? Theme.dimmed : Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, stacked ? 0 : periodColumn + startColumn + 16)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(weekRowDescription(row, current: current))
+    }
+
+    /// A gap between lessons, tinted so free time stands out at a glance.
+    private func freeRow(after prev: WeekRow, before next: WeekRow) -> some View {
+        let first = prev.last + 1, last = next.first - 1
+        let periods = first == last ? "\(first)." : "\(first).–\(last)."
+        let time = prev.end.flatMap { from in next.start.map { "\(SchoolDate.time(from))–\(SchoolDate.time($0))" } }
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(periods).font(.caption.weight(.semibold)).monospacedDigit()
+                .frame(width: typeSize.isAccessibilitySize ? nil : periodColumn, alignment: .leading)
+            Label("Brīvs", systemImage: "cup.and.saucer.fill").font(.subheadline.weight(.semibold))
+            Spacer(minLength: 4)
+            if let time = time { Text(time).font(.caption.weight(.medium)).monospacedDigit() }
+        }
+        .foregroundStyle(Theme.free)
+        .padding(.vertical, 5).padding(.horizontal, 6)
+        .background(Theme.free.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, -6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Brīvs, \(first == last ? "\(first). stunda" : "\(first).–\(last). stunda")\(time.map { ", \($0)" } ?? "")")
+    }
+
+    /// Lunch as a thin divider between lessons, with its time.
+    private func lunchRow(_ row: WeekRow) -> some View {
+        let change = row.lesson.change
+        let time = row.start.flatMap { start in row.end.map { "\(SchoolDate.time(start))–\(SchoolDate.time($0))" } }
+        let was = change?.previousSubject.map { " · bija \(SubjectDisplay.short($0))" } ?? ""
+        return HStack(spacing: 8) {
+            Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 1)
+            Label("Pusdienas\(time.map { " \($0)" } ?? "")\(was)", systemImage: "fork.knife")
+                .monospacedDigit().layoutPriority(1)
+            Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 1)
+        }
+        .font(.caption).foregroundStyle(change != nil ? orange : Color.secondary)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Pusdienas\(time.map { ", \($0)" } ?? "")\(change?.previousSubject.map { ", stunda nomainīta, bija \($0)" } ?? "")")
+    }
+
+    private func changesCard(_ entries: [SubstitutionEntry]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Citas izmaiņas", systemImage: "arrow.triangle.2.circlepath")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(orange)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(looseChanges) { entry in
+            ForEach(entries) { entry in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(entry.periodText).font(.caption.weight(.bold)).monospacedDigit()
                         .frame(minWidth: 44, alignment: .leading)
-                    Text(entry.text).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Text(entry.summary).font(.caption).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(entry.firstPeriod == nil ? entry.text : "\(entry.periodText) stunda: \(entry.text)")
+                .accessibilityLabel(entry.firstPeriod == nil ? entry.summary : "\(entry.periodText) stunda: \(entry.summary)")
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -706,9 +805,9 @@ struct ContentView: View {
     }
 
     /// "Now" or "next" summary for today, with progress through the current lesson.
-    @ViewBuilder private func nowBanner(now: Date) -> some View {
-        if SchoolDate.calendar.isDate(selectedDate, inSameDayAs: now) {
-            let timed = lessons.filter { $0.start != nil && $0.end != nil && !$0.isLunch && $0.change?.cancelled != true }
+    @ViewBuilder private func nowBanner(_ index: Int, now: Date) -> some View {
+        if SchoolDate.calendar.isDate(date(ofDay: index), inSameDayAs: now) {
+            let timed = lessons(index).filter { $0.start != nil && $0.end != nil && !$0.isLunch && $0.change?.cancelled != true }
             if let current = timed.first(where: { $0.start! <= now && now < $0.end! }) {
                 let total = current.end!.timeIntervalSince(current.start!)
                 let left = Int(ceil(current.end!.timeIntervalSince(now) / 60))
@@ -786,7 +885,7 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Pirmssvētku diena", isOn: Binding(get: { isShortened }, set: { enabled in
+                    Toggle("Pirmssvētku diena", isOn: Binding(get: { isShortened(day) }, set: { enabled in
                         var dates = shortenedSet
                         let key = BellTimes.dateKey(selectedDate)
                         if enabled { dates.insert(key) } else { dates.remove(key) }

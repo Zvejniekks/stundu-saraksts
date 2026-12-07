@@ -1,12 +1,14 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
+import UserNotifications
 
 struct GroupIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Stundu saraksts"
     static var description = IntentDescription("Izvēlies grupu, piemēram, 31. Logrīka grupa tiek saglabāta atsevišķi no aplikācijas.")
     @Parameter(title: "Grupas numurs", default: "31") var group: String
     @Parameter(title: "Pirmssvētku datums (GGGG-MM-DD)", default: "") var shortenedDate: String
+    @Parameter(title: "Paziņot par stundu izmaiņām", default: true) var notifyChanges: Bool
     var shortenedDates: Set<String> {
         let value = shortenedDate.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let date = SchoolDate.iso(value), BellTimes.dateKey(date) == value else { return [] }
@@ -49,6 +51,9 @@ struct ScheduleProvider: AppIntentTimelineProvider {
                 let fresh = await client.substitutions(for: week)
                 changes.merge(fresh) { $1 }
                 SubstitutionCache.save(fresh)
+                if configuration.notifyChanges, let group = schedule?.group(matching: configuration.group) {
+                    await Self.announce(fresh, group: group, now: now)
+                }
             } else {
                 message = "Jaunais saraksts vēl nav publicēts"
             }
@@ -73,6 +78,23 @@ struct ScheduleProvider: AppIntentTimelineProvider {
         // Reload at 17:00 too: on Friday the next day is in another week's data.
         // Changes are published during the day, so check every 30 minutes.
         return Timeline(entries: entries, policy: .after(min(now.addingTimeInterval(1800), nextDay)))
+    }
+
+    /// Uses the app's notification permission. The widget keeps its own "already told" list,
+    /// so on its first run it only records what is there instead of repeating the app's alerts.
+    private static func announce(_ days: [String: SubstitutionDay], group: SchoolGroup, now: Date) async {
+        guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized else { return }
+        let primedKey = "widgetAlertsPrimed"
+        let primed = UserDefaults.standard.bool(forKey: primedKey)
+        for date in ChangeAlerts.datesToCheck(now: now) {
+            guard let day = days[SchoolDate.dateKey(date)] else { continue }
+            if primed {
+                await ChangeAlerts.notify(day, group: group, date: date)
+            } else {
+                SubstitutionAlerts.markSeen(day.entries(for: group), date: day.date)
+            }
+        }
+        UserDefaults.standard.set(true, forKey: primedKey)
     }
 }
 
@@ -182,13 +204,17 @@ struct ScheduleWidgetView: View {
                 if let lunch = entry.lunch[day], !dayRows.isEmpty {
                     HStack(spacing: 2) {
                         Image(systemName: "fork.knife")
-                        Text("Pusdienas \(lunch)").monospacedDigit()
+                        Text(lunch).monospacedDigit()
                     }.font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pusdienas \(lunch)")
                 }
                 Spacer(minLength: 2)
-                Text(group?.short ?? "\(entry.group). grupa")
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.blue).lineLimit(1)
+                if let end = dayRows.filter({ $0.change?.cancelled != true }).compactMap(\.end).max() {
+                    Text("līdz \(SchoolDate.time(end))")
+                        .font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(.blue).lineLimit(1)
+                        .accessibilityLabel("Stundas līdz \(SchoolDate.time(end))")
+                }
             }
             if dayRows.isEmpty {
                 Text("Šai dienai nav stundu").font(.subheadline).foregroundStyle(.secondary)
@@ -214,7 +240,7 @@ struct ScheduleWidgetView: View {
                         .foregroundStyle(lesson.change == nil ? Color.primary : orange).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 4) {
-                        Text(lesson.start.map(SchoolDate.time) ?? "—")
+                        Text("\(lesson.start.map(SchoolDate.time) ?? "—")–\(lesson.end.map(SchoolDate.time) ?? "—")")
                             .monospacedDigit().foregroundStyle(lesson.change == nil ? Color.blue : orange)
                         Spacer(minLength: 2)
                         if lesson.change?.cancelled == true {
