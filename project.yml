@@ -17,8 +17,8 @@ targets:
       path: StunduSaraksts/Info.plist
       properties:
         CFBundleDisplayName: Stundu Saraksts
-        CFBundleShortVersionString: "1.4"
-        CFBundleVersion: "15"
+        CFBundleShortVersionString: "1.5"
+        CFBundleVersion: "16"
         UILaunchScreen: {}
         UIBackgroundModes:
           - fetch
@@ -43,8 +43,8 @@ targets:
       path: StunduWidget/Info.plist
       properties:
         CFBundleDisplayName: Stundu Saraksts
-        CFBundleShortVersionString: "1.4"
-        CFBundleVersion: "15"
+        CFBundleShortVersionString: "1.5"
+        CFBundleVersion: "16"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

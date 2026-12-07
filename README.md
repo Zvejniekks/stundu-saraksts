@@ -1,4 +1,4 @@
-# Stundu Saraksts · 1.4
+# Stundu Saraksts · 1.5
 
 iPhone aplikācija un logrīki Valmieras tehnikuma stundu sarakstam no EduPage.
 
@@ -11,6 +11,10 @@ Kad zarā `main` nonāk izmaiņas, GitHub Actions palaiž testus, uzbūvē IPA u
 `swift test` (mape `Tests`) pārbauda saraksta nolasīšanu, stundu laikus un logrīku loģiku. UI testi (mape `UITests`) palaiž aplikāciju simulatorā ar parauga datiem un veic Apple pieejamības auditu. GitHub Actions abus palaiž pirms IPA būvēšanas. Logrīku izskatu iPhone testi nepārbauda.
 
 ## Izmaiņas
+
+### 1.5
+
+Vidējā logrīkā viena priekšmeta stundas pēc kārtas ir vienā rindā (“09:10–12:20”), pusdienas ir starp stundām savā laikā, un augšā redzams, no cikiem līdz cikiem ir stundas. Ja rindu ir līdz piecām, logrīks rāda vienu kolonnu ar garākiem nosaukumiem, citādi divas. Pašreizējā stunda ir zila, beigušās pelēkas.
 
 ### 1.4
 

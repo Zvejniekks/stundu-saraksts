@@ -70,6 +70,36 @@ enum WidgetSelection {
         let half = (rows.count + 1) / 2
         return (Array(rows.prefix(half)), Array(rows.dropFirst(half)))
     }
+    /// Consecutive periods of the same lesson as one row: four periods of one subject become 09:10–12:20.
+    static func merged(_ lessons: [SchoolLesson]) -> [SchoolLesson] {
+        var rows: [SchoolLesson] = []
+        for lesson in lessons.sorted(by: { $0.period < $1.period }) {
+            if let prev = rows.last, prev.period + prev.durationPeriods == lesson.period,
+               prev.subject == lesson.subject, prev.room == lesson.room, prev.subgroup == lesson.subgroup,
+               prev.change == lesson.change {
+                var joined = SchoolLesson(id: prev.id, groupID: prev.groupID, day: prev.day, period: prev.period,
+                                          durationPeriods: prev.durationPeriods + lesson.durationPeriods,
+                                          subject: prev.subject, teacher: prev.teacher, room: prev.room,
+                                          subgroup: prev.subgroup, start: prev.start, end: lesson.end ?? prev.end)
+                joined.change = prev.change
+                rows[rows.count - 1] = joined
+            } else {
+                rows.append(lesson)
+            }
+        }
+        return rows
+    }
+    /// Adds the day's lunch ("12:30–13:10") as a row in its place by time.
+    static func withLunch(_ rows: [SchoolLesson], lunch: String?, on date: Date) -> [SchoolLesson] {
+        guard let parts = lunch?.components(separatedBy: "–"), parts.count == 2, let first = rows.first,
+              let start = SchoolDate.at(parts[0], on: date) else { return rows }
+        let row = SchoolLesson(id: "lunch-\(first.day)", groupID: first.groupID, day: first.day, period: 0, durationPeriods: 1,
+                               subject: "Pusdienas", teacher: "", room: "", subgroup: "",
+                               start: start, end: SchoolDate.at(parts[1], on: date))
+        var result = rows
+        result.insert(row, at: rows.firstIndex { ($0.start ?? .distantFuture) >= start } ?? rows.count)
+        return result
+    }
     static func periodNumbers(_ rows: [SchoolLesson]) -> [Int] {
         guard let last = rows.filter({ !$0.isLunch }).map(\.period).max(), last > 0 else { return [] }
         return Array(1...last)
