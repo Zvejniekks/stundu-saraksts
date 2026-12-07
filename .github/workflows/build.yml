@@ -18,8 +18,8 @@ jobs:
       - name: Test timetable parser
         run: swift test
 
-      - name: Test change alerts script
-        run: python3 -m unittest discover -s scripts
+      - name: Test change alerts worker
+        run: cd alerts-worker && node --test
 
       - name: Generate Xcode project
         run: xcodegen generate
