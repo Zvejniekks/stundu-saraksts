@@ -105,6 +105,36 @@ final class TimetableParsingRobustnessTests: XCTestCase {
         XCTAssertEqual(weeks.map(\.id), ["3", "2"], "numeric ids are read and the newest week comes first")
     }
 
+    /// Real row from 7.12.2026: the title says 04.–08.12., but the timetable starts on Saturday 05.12.
+    /// and is the week of 07.–11.12. Before, only Friday 04.12. had lessons.
+    func testWrongTitleDatesUseStartDate() throws {
+        let rows: [[String: Any]] = [
+            ["tt_num": "525", "text": "30.11.2026.-04.12.2026. (28. 11. 2026 - 30. 06. 2027)", "datefrom": "2026-11-28", "hidden": false],
+            ["tt_num": "526", "text": "04.12.2026.-08.12.2026. (05. 12. 2026 - 30. 06. 2027)", "datefrom": "2026-12-05", "hidden": false]
+        ]
+        let weeks = try TimetableParser.weeks(["regular": ["timetables": rows]])
+        let latest = try XCTUnwrap(weeks.first)
+        XCTAssertEqual(latest.id, "526")
+        XCTAssertEqual(SchoolDate.monday(latest.from), SchoolDate.iso("2026-12-07"))
+        XCTAssertEqual(latest.title, "07.12.–11.12.")
+        for day in ["2026-12-07", "2026-12-08", "2026-12-11"] { XCTAssertTrue(latest.contains(SchoolDate.iso(day)!), day) }
+        XCTAssertFalse(latest.contains(SchoolDate.iso("2026-12-04")!))
+        XCTAssertFalse(latest.contains(SchoolDate.iso("2026-12-12")!))
+        XCTAssertEqual(WidgetSelection.week(from: weeks, on: SchoolDate.iso("2026-12-07")!)?.id, "526")
+        XCTAssertEqual(WidgetSelection.week(from: weeks, on: SchoolDate.iso("2026-12-02")!)?.id, "525")
+    }
+
+    /// A timetable that starts mid-week covers only the days from its start.
+    func testMidWeekStartKeepsEarlierDaysOnOldTimetable() throws {
+        let rows: [[String: Any]] = [
+            ["tt_num": "1", "text": "x", "datefrom": "2026-11-28", "hidden": false],
+            ["tt_num": "2", "text": "y", "datefrom": "2026-12-02", "hidden": false]
+        ]
+        let weeks = try TimetableParser.weeks(["regular": ["timetables": rows]])
+        XCTAssertEqual(WidgetSelection.week(from: weeks, on: SchoolDate.iso("2026-12-01")!)?.id, "1")
+        XCTAssertEqual(WidgetSelection.week(from: weeks, on: SchoolDate.iso("2026-12-03")!)?.id, "2")
+    }
+
     func testCardsPointingToMissingLessonsAreIgnored() throws {
         let week = PublishedWeek(id: "1", title: "t", from: SchoolDate.iso("2026-11-09")!, until: SchoolDate.iso("2026-11-14")!)
         let data: [String: Any] = ["dbiAccessorRes": ["tables": [

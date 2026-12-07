@@ -14,6 +14,8 @@ Kad zarā `main` nonāk izmaiņas, GitHub Actions palaiž testus, uzbūvē IPA u
 
 ### 1.4
 
+Nedēļas datumus nolasa no dienas, kad saraksts EduPage stājas spēkā, nevis no virsraksta. Skola sarakstam 07.–11.12. bija ierakstījusi virsrakstu “04.12.2026.-08.12.2026.”, un tad aplikācijā un logrīkos bija redzama tikai piektdiena.
+
 Dienas starp lapām pārslēdz ar parastu pavilkienu: diena seko pirkstam, un ritināšana uz augšu vai leju dienu nemaina.
 
 Mainītajā stundā zem priekšmeta ir bloks, kurā katrā rindā redzams, kas uz ko nomainījās: priekšmets, skolotājs un kabinets, vecā vērtība pārsvītrota. Ja stunda pārvērsta par pusdienām, skolotājs un kabinets ir pārsvītroti, nevis paliek kā aktuāli. Citas izmaiņas un paziņojumi rāda to pašu vienkāršos vārdos, piemēram, “Angļu valoda → Programmēšana, kab. 213. → V115.”, nevis EduPage tekstu ar iekavām.

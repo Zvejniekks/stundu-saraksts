@@ -113,12 +113,16 @@ enum TimetableParser {
             let dates = regex.matches(in: title, range: NSRange(title.startIndex..., in: title)).compactMap {
                 Range($0.range, in: title).flatMap { SchoolDate.formatter("dd.MM.yyyy").date(from: String(title[$0])) }
             }
-            // This school publishes one dated timetable per week. Never repeat an old week forever.
-            guard let from = dates.first ?? SchoolDate.iso(string(row["datefrom"])) else { return nil }
-            let until = dates.count > 1
-                ? SchoolDate.calendar.date(byAdding: .day, value: 1, to: dates[1])!
-                : SchoolDate.calendar.date(byAdding: .day, value: 7, to: SchoolDate.monday(from))!
-            return PublishedWeek(id: string(row["tt_num"]), title: title, from: from, until: until)
+            // This school publishes one timetable per school week. Never repeat an old week forever.
+            // "datefrom" is when it takes effect (often the Saturday before); the title's dates are
+            // typed by hand and can be wrong ("04.12.2026.-08.12.2026." for the week of 07.12.).
+            guard let start = SchoolDate.iso(string(row["datefrom"])) ?? dates.first else { return nil }
+            let from = WidgetSelection.schoolDay(start)
+            let monday = SchoolDate.monday(from)
+            let c = SchoolDate.calendar
+            let until = c.date(byAdding: .day, value: 5, to: monday)!
+            let range = "\(SchoolDate.short(monday))–\(SchoolDate.short(c.date(byAdding: .day, value: 4, to: monday)!))"
+            return PublishedWeek(id: string(row["tt_num"]), title: range, from: from, until: until)
         }
         guard !weeks.isEmpty else { throw ScheduleError.message("Nav publicēta neviena nedēļa.") }
         return weeks.sorted { $0.from > $1.from }
