@@ -165,7 +165,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title3) private var timeColumn: CGFloat = 66
-    @ScaledMetric(relativeTo: .caption) private var periodColumn: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var periodColumn: CGFloat = 44
     @ScaledMetric(relativeTo: .caption) private var startColumn: CGFloat = 42
     @State private var day = SchoolDate.day(WidgetSelection.schoolDay(Date()))
     @State private var openedOn = SchoolDate.dateKey(Date())
@@ -670,8 +670,10 @@ struct ContentView: View {
                             .padding(.horizontal, 6).padding(.vertical, 2).background(orange.opacity(0.14), in: Capsule())
                     }
                     Spacer(minLength: 0)
-                    if let end = rows.compactMap(\.end).max() {
-                        Text("līdz \(SchoolDate.time(end))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    let held = rows.filter { !$0.lesson.isLunch && $0.lesson.change?.cancelled != true }
+                    if let start = held.compactMap(\.start).min(), let end = held.compactMap(\.end).max() {
+                        Text("\(SchoolDate.time(start))–\(SchoolDate.time(end))")
+                            .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
@@ -684,7 +686,10 @@ struct ContentView: View {
             if rows.isEmpty {
                 Text("Nav stundu").font(.caption).foregroundStyle(.secondary)
             } else {
-                ForEach(rows) { row in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    if i > 0, row.first > rows[i - 1].last + 1 {
+                        freeRow(after: rows[i - 1], before: row)
+                    }
                     if row.lesson.isLunch {
                         lunchRow(row)
                     } else {
@@ -740,6 +745,26 @@ struct ContentView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(weekRowDescription(row, current: current))
+    }
+
+    /// A gap between lessons, tinted so free time stands out at a glance.
+    private func freeRow(after prev: WeekRow, before next: WeekRow) -> some View {
+        let first = prev.last + 1, last = next.first - 1
+        let periods = first == last ? "\(first)." : "\(first).–\(last)."
+        let time = prev.end.flatMap { from in next.start.map { "\(SchoolDate.time(from))–\(SchoolDate.time($0))" } }
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(periods).font(.caption.weight(.semibold)).monospacedDigit()
+                .frame(width: typeSize.isAccessibilitySize ? nil : periodColumn, alignment: .leading)
+            Label("Brīvs", systemImage: "cup.and.saucer.fill").font(.subheadline.weight(.semibold))
+            Spacer(minLength: 4)
+            if let time = time { Text(time).font(.caption.weight(.medium)).monospacedDigit() }
+        }
+        .foregroundStyle(Theme.free)
+        .padding(.vertical, 5).padding(.horizontal, 6)
+        .background(Theme.free.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, -6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Brīvs, \(first == last ? "\(first). stunda" : "\(first).–\(last). stunda")\(time.map { ", \($0)" } ?? "")")
     }
 
     /// Lunch as a thin divider between lessons, with its time.

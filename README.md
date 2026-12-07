@@ -20,7 +20,7 @@ Dienas starp lapām pārslēdz ar parastu pavilkienu: diena seko pirkstam, un ri
 
 Mainītajā stundā zem priekšmeta ir bloks, kurā katrā rindā redzams, kas uz ko nomainījās: priekšmets, skolotājs un kabinets, vecā vērtība pārsvītrota. Ja stunda pārvērsta par pusdienām, skolotājs un kabinets ir pārsvītroti, nevis paliek kā aktuāli. Citas izmaiņas un paziņojumi rāda to pašu vienkāršos vārdos, piemēram, “Angļu valoda → Programmēšana, kab. 213. → V115.”, nevis EduPage tekstu ar iekavām.
 
-Nedēļas skats ir kompaktāks: katra stunda ir viena rinda ar saīsinātu nosaukumu, mainītajām stundām zem tās ir rinda “vecais → jaunais”, un pusdienas ir redzamas kā atdalītājs ar laiku.
+Nedēļas skats ir kompaktāks: katra stunda ir viena rinda ar saīsinātu nosaukumu, mainītajām stundām zem tās ir rinda “vecais → jaunais”, un pusdienas ir redzamas kā atdalītājs ar laiku. Brīvās stundas starp stundām ir zaļā joslā “Brīvs” ar numuru un laiku, un pie katras dienas redzams, no cikiem līdz cikiem ir stundas.
 
 Vidējā logrīkā katrai stundai redzams sākums un beigas, bet augšā laiks, līdz kuram ir stundas. Logrīks, ielādējot izmaiņas, arī sūta paziņojumu par jaunām izmaiņām, ja aplikācijai ir atļauti paziņojumi. Logrīks atjaunojas apmēram ik pēc 30 minūtēm, cik bieži ļauj iOS, tāpēc paziņojumi atnāk ātrāk nekā tikai no aplikācijas, bet ne uzreiz. Logrīka iestatījumos tos var izslēgt.
 
