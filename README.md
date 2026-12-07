@@ -8,7 +8,7 @@ Kad zarā `main` nonāk izmaiņas, GitHub Actions palaiž testus, uzbūvē IPA u
 
 ## Ātri paziņojumi (ntfy)
 
-Aplikācija pati var paziņot tikai tad, kad iOS to ļauj (aptuveni ik pēc 30 minūtēm). Ātrākiem paziņojumiem GitHub darbība `Change alerts` (`.github/workflows/notify.yml`) skolas dienās no 6:00 līdz 21:00 ik pēc 10 minūtēm pārbauda EduPage izmaiņas 31. grupai šodien un nākamajā mācību dienā un sūta jaunās uz ntfy. Instalē bezmaksas aplikāciju ntfy un pieraksties uz kanālu, kura nosaukums glabājas repozitorija noslēpumā `NTFY_TOPIC`. Pirmajā reizē skripts tikai atceras esošās izmaiņas un neko nesūta. GitHub plānotās darbības var sākties dažas minūtes vēlāk, un, ja repozitorijā 60 dienas nav izmaiņu, GitHub tās aptur.
+Aplikācija pati var paziņot tikai tad, kad iOS to ļauj (aptuveni ik pēc 30 minūtēm). Ātrākiem paziņojumiem GitHub darbība `Change alerts` (`.github/workflows/notify.yml`) skolas dienās no 6:00 līdz 21:00 ik pēc 5 minūtēm pārbauda EduPage izmaiņas 31. grupai šodien un nākamajā mācību dienā un sūta jaunās uz ntfy. Instalē bezmaksas aplikāciju ntfy un pieraksties uz kanālu, kura nosaukums glabājas repozitorija noslēpumā `NTFY_TOPIC`. Pirmajā reizē skripts tikai atceras esošās izmaiņas un neko nesūta. GitHub plānotās darbības var sākties dažas minūtes vēlāk, un, ja repozitorijā 60 dienas nav izmaiņu, GitHub tās aptur.
 
 ## Testi
 

@@ -1,9 +1,9 @@
 name: Change alerts
 on:
   schedule:
-    # Every 10 minutes from 06:00 to 20:59 Latvian winter time (04–18 UTC), Sunday to Friday.
-    # GitHub may start scheduled runs a few minutes late.
-    - cron: "*/10 4-18 * * 0-5"
+    # Every 5 minutes (GitHub's shortest) from 06:00 to 20:59 Latvian winter time (04–18 UTC),
+    # Sunday to Friday. Starting at :02 avoids the busy top of the hour, when GitHub delays most.
+    - cron: "2-59/5 4-18 * * 0-5"
   workflow_dispatch:
 
 concurrency:
