@@ -181,13 +181,16 @@ async function edupage() {
   };
 }
 
+/** ntfy.sh limits by IP, and Workers share IPs, so a 429 is common: retry a few times. A send that
+ *  still fails throws, the seen list is not saved, and the next scheduled run sends it again. */
 async function send(topic, { title, message }) {
-  const res = await fetch("https://ntfy.sh/", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topic, title, message, tags: ["calendar"], click: BASE + "/substitution/" }),
-  });
-  if (!res.ok) throw new Error(`ntfy: HTTP ${res.status}`);
+  const body = JSON.stringify({ topic, title, message, tags: ["calendar"], click: BASE + "/substitution/" });
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch("https://ntfy.sh/", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    if (res.ok) return;
+    if (res.status !== 429 || attempt === 4) throw new Error(`ntfy: HTTP ${res.status}`);
+    await new Promise((r) => setTimeout(r, 1500 * attempt));
+  }
 }
 
 /** One check. `dry` reports what would be sent without sending or saving. */
@@ -212,11 +215,12 @@ export default {
     ctx.waitUntil(run(env, false));
   },
   // GET /check?key=<ntfy topic>: a dry run that shows what the next check would send.
+  // Add &send=1 to run a real check now, without waiting for the schedule.
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== "/check" || url.searchParams.get("key") !== env.NTFY_TOPIC) return new Response("Not found", { status: 404 });
     try {
-      return Response.json(await run(env, true));
+      return Response.json(await run(env, url.searchParams.get("send") !== "1"));
     } catch (error) {
       return Response.json({ error: String(error) }, { status: 502 });
     }
