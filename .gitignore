@@ -6,3 +6,5 @@ Payload/
 StunduSaraksts/Info.plist
 StunduWidget/Info.plist
 .DS_Store
+.wrangler/
+node_modules/

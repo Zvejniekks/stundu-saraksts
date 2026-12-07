@@ -1,0 +1,16 @@
+name = "stundu-alerts"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Every 2 minutes from 06:00 to 20:59 Latvian winter time (04–18 UTC), Sunday to Friday.
+[triggers]
+crons = ["*/2 4-18 * * SUN-FRI"]
+
+[vars]
+GROUP_NAME = "2.k. 31.grupa"
+GROUP_SHORT = "31.grupa"
+
+# The list of changes already sent. NTFY_TOPIC is a secret: wrangler secret put NTFY_TOPIC
+[[kv_namespaces]]
+binding = "STATE"
+id = "8ea75863f02e4e05bcd751f25187b2e4"
