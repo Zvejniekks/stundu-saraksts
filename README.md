@@ -14,7 +14,7 @@ Izmaiņas Worker kodā uzliek ar `npx wrangler deploy` mapē `alerts-worker` (p�
 
 ## Testi
 
-`swift test` (mape `Tests`) pārbauda saraksta nolasīšanu, stundu laikus un logrīku loģiku. UI testi (mape `UITests`) palaiž aplikāciju simulatorā ar parauga datiem un veic Apple pieejamības auditu. GitHub Actions abus palaiž pirms IPA būvēšanas. Logrīku izskatu iPhone testi nepārbauda.
+`swift test` (mape `Tests`) pārbauda saraksta nolasīšanu, stundu laikus un logrīku loģiku. UI testi (mape `UITests`) palaiž aplikāciju simulatorā ar parauga datiem un veic Apple pieejamības auditu. GitHub Actions `swift test` un Worker testus palaiž katrā būvējumā. UI testi aizņem apmēram 4 minūtes, tāpēc tie notiek tikai tad, ja būvējumu palaiž ar roku (Actions → Build IPA → Run workflow) un atzīmē “Palaist UI testus”. Darba zarus GitHub pats nebūvē, tikai `main`. Logrīku izskatu iPhone testi nepārbauda.
 
 ## Izmaiņas
 

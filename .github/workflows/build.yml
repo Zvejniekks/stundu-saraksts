@@ -1,7 +1,15 @@
 name: Build IPA
+# Only main builds on its own, so each change is one build and one release.
+# Work branches and the slow simulator UI tests run when started by hand (Run workflow).
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      ui_tests:
+        description: "Palaist UI testus simulatorā (+ apm. 4 min)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,6 +33,7 @@ jobs:
         run: xcodegen generate
 
       - name: UI tests (simulator, sample data)
+        if: inputs.ui_tests
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -43,7 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|failed|passed|AUDIT:|\*\* TEST" 
 
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && inputs.ui_tests
         with:
           name: UITestResults
           path: UITestResults.xcresult
