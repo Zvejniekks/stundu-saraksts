@@ -57,7 +57,9 @@ final class StunduSarakstsUITests: XCTestCase {
         let weekButton = app.buttons["Visa nedēļa"]
         XCTAssertTrue(weekButton.waitForExistence(timeout: 10))
         weekButton.tap()
-        app.buttons["Tabula"].tap()
+        let table = app.buttons["Tabula"]
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        table.tap()
         XCTAssertTrue(element(containing: "Pirmdiena, 1. stunda, Matemātika").waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: "Programmēšana, mainīta").exists)
         app.buttons["Rādīt dienas rindās"].tap()
