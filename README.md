@@ -1,4 +1,4 @@
-# Stundu Saraksts · 1.5
+# Stundu Saraksts · 1.6
 
 iPhone aplikācija un logrīki Valmieras tehnikuma stundu sarakstam no EduPage.
 
@@ -17,6 +17,10 @@ Izmaiņas Worker kodā uzliek ar `npx wrangler deploy` mapē `alerts-worker` (p�
 `swift test` (mape `Tests`) pārbauda saraksta nolasīšanu, stundu laikus un logrīku loģiku. UI testi (mape `UITests`) palaiž aplikāciju simulatorā ar parauga datiem un veic Apple pieejamības auditu. GitHub Actions abus palaiž pirms IPA būvēšanas. Logrīku izskatu iPhone testi nepārbauda.
 
 ## Izmaiņas
+
+### 1.6
+
+Nedēļas skatā var izvēlēties “Saraksts” vai “Tabula”. Tabulā katra stunda ir krāsains kvadrātiņš ar priekšmetu un kabinetu, viena priekšmeta stundas pēc kārtas ir viens garāks kvadrātiņš, pusdienas pelēkas, un brīvās stundas ir tukšas šūnas. Šodiena ir iezīmēta, pašreizējai stundai ir zils rāmis, mainītai oranžs. Ar pogu blakus tabulu var apgriezt: dienas kolonnās (ietilpst ekrānā) vai rindās kā EduPage (ritina uz sāniem). Pieskaroties kvadrātiņam, atveras tās dienas skats.
 
 ### 1.5
 

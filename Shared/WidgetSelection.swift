@@ -89,6 +89,20 @@ enum WidgetSelection {
         }
         return rows
     }
+    /// One day of the week table: periods 1…`periods`, each either free or the start of a block
+    /// that covers `span` periods. Parallel subgroup lessons share one block.
+    /// shortcut: a lesson that starts inside another block is left out; split blocks if EduPage ever overlaps them.
+    static func weekSlots(_ lessons: [SchoolLesson], periods: Int) -> [WeekSlot] {
+        let blocks = merged(lessons)
+        var slots: [WeekSlot] = [], period = 1
+        while period <= periods {
+            let starting = blocks.filter { $0.period == period }
+            let span = min(starting.map(\.durationPeriods).max() ?? 1, periods - period + 1)
+            slots.append(WeekSlot(start: period, span: span, lessons: starting))
+            period += span
+        }
+        return slots
+    }
     /// Adds the day's lunch ("12:30–13:10") as a row in its place by time.
     static func withLunch(_ rows: [SchoolLesson], lunch: String?, on date: Date) -> [SchoolLesson] {
         guard let parts = lunch?.components(separatedBy: "–"), parts.count == 2, let first = rows.first,
@@ -105,6 +119,14 @@ enum WidgetSelection {
         return Array(1...last)
     }
 
+}
+
+struct WeekSlot: Identifiable {
+    let start: Int
+    let span: Int
+    /// Empty when the period is free.
+    let lessons: [SchoolLesson]
+    var id: Int { start }
 }
 
 extension SchoolLesson {

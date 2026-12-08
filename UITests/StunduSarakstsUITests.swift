@@ -7,7 +7,8 @@ final class StunduSarakstsUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-selectedGroup", "31", "-showWholeWeek", "NO"]
+        app.launchArguments = ["-uiTesting", "-selectedGroup", "31", "-showWholeWeek", "NO",
+                               "-weekAsGrid", "NO", "-gridDaysAsRows", "NO"]
     }
 
     /// Lesson cards are single VoiceOver elements, so find them by what their label says.
@@ -49,6 +50,19 @@ final class StunduSarakstsUITests: XCTestCase {
             XCTAssertTrue(element(containing: day).waitForExistence(timeout: 5), day)
         }
         XCTAssertTrue(element(containing: "Programmēšana, mainīta").exists)
+    }
+
+    func testWeekTableShowsBlocksAndFlips() {
+        app.launch()
+        let weekButton = app.buttons["Visa nedēļa"]
+        XCTAssertTrue(weekButton.waitForExistence(timeout: 10))
+        weekButton.tap()
+        app.buttons["Tabula"].tap()
+        XCTAssertTrue(element(containing: "Pirmdiena, 1. stunda, Matemātika").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Programmēšana, mainīta").exists)
+        app.buttons["Rādīt dienas rindās"].tap()
+        XCTAssertTrue(app.buttons["Rādīt dienas kolonnās"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Pirmdiena, 1. stunda, Matemātika").exists)
     }
 
     func testSettingsShowVersionAndOfflineInfo() {
