@@ -31,6 +31,21 @@ final class WidgetRowsTests: XCTestCase {
         XCTAssertEqual(WidgetSelection.merged([lesson(2, "A", "09:10", "09:50"), lesson(3, "A", "10:00", "10:40", room: "1.")]).count, 2)
         XCTAssertEqual(WidgetSelection.merged([lesson(2, "A", "09:10", "09:50"), lesson(4, "A", "10:50", "11:30")]).count, 2, "a free period splits rows")
     }
+    func testWeekTableLeavesFreePeriodsEmpty() {
+        let slots = WidgetSelection.weekSlots(day, periods: 10)
+        XCTAssertEqual(slots.map(\.start), [1, 2, 6, 7, 9])
+        XCTAssertEqual(slots.map(\.span), [1, 4, 1, 2, 2])
+        XCTAssertTrue(slots[0].lessons.isEmpty, "period 1 is free")
+        XCTAssertTrue(slots[2].lessons.isEmpty, "period 6 is free")
+        XCTAssertEqual(slots[1].lessons.first?.subject, "Iniciatīva un uzņēmējdarb. (1.l.)")
+    }
+    func testWeekTableKeepsParallelSubgroupsTogether() {
+        let other = SchoolLesson(id: "b", groupID: "-257", day: 1, period: 2, durationPeriods: 1, subject: "Sports",
+                                 teacher: "", room: "303.", subgroup: "2. grupa", start: nil, end: nil)
+        let slots = WidgetSelection.weekSlots([lesson(2, "Fizika", "09:10", "09:50"), other], periods: 3)
+        XCTAssertEqual(slots.map(\.start), [1, 2, 3])
+        XCTAssertEqual(slots[1].lessons.count, 2)
+    }
     func testLunchGoesBetweenLessonsByTime() {
         let rows = WidgetSelection.withLunch(WidgetSelection.merged(day), lunch: "12:30–13:10", on: tuesday)
         XCTAssertEqual(rows.map(\.subject).count, 4)

@@ -162,6 +162,8 @@ struct ContentView: View {
     @AppStorage(ChangeNotifier.enabledKey) private var notifyChanges = false
     @AppStorage(ChangeNotifier.newWeekKey) private var notifyNewWeek = false
     @AppStorage("showWholeWeek") private var wholeWeek = false
+    @AppStorage("weekAsGrid") private var weekAsGrid = false
+    @AppStorage("gridDaysAsRows") private var gridDaysAsRows = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title3) private var timeColumn: CGFloat = 66
@@ -281,9 +283,16 @@ struct ContentView: View {
                         if selected == nil {
                             ContentUnavailableView("Izvēlies grupu", systemImage: "person.2", description: Text("Šajā nedēļā saglabātā grupa nav atrasta."))
                         } else {
+                            weekStylePicker
                             TimelineView(.periodic(from: .now, by: 60)) { context in
-                                LazyVStack(spacing: 10) {
-                                    ForEach(0..<5, id: \.self) { index in weekDayCard(index, now: context.date) }
+                                if weekAsGrid {
+                                    WeekGrid(days: model.days, monday: date(ofDay: 0), now: context.date, daysAsRows: gridDaysAsRows) { index in
+                                        withAnimation(.easeInOut(duration: 0.2)) { day = index; wholeWeek = false }
+                                    }
+                                } else {
+                                    LazyVStack(spacing: 10) {
+                                        ForEach(0..<5, id: \.self) { index in weekDayCard(index, now: context.date) }
+                                    }
                                 }
                             }
                         }
@@ -316,6 +325,23 @@ struct ContentView: View {
                 Text("Visa nedēļa").tag(true)
             }.pickerStyle(.segmented)
             if !wholeWeek { dayPicker }
+        }
+    }
+
+    /// List or table for the whole week; the table can show days as columns or as rows.
+    private var weekStylePicker: some View {
+        HStack(spacing: 8) {
+            Picker("Nedēļas izskats", selection: $weekAsGrid) {
+                Text("Saraksts").tag(false)
+                Text("Tabula").tag(true)
+            }.pickerStyle(.segmented)
+            if weekAsGrid {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { gridDaysAsRows.toggle() } } label: {
+                    Image(systemName: gridDaysAsRows ? "rectangle.split.3x1" : "rectangle.split.1x2")
+                        .frame(minWidth: 44, minHeight: 32)
+                }
+                .accessibilityLabel(gridDaysAsRows ? "Rādīt dienas kolonnās" : "Rādīt dienas rindās")
+            }
         }
     }
 
